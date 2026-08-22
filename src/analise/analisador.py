@@ -59,6 +59,24 @@ def buscar_leituras_nao_processadas(limite: int | None = None) -> list[dict]:
         rows = conn.execute(sql).fetchall()
         return [dict(r) for r in rows]
 
+def obter_limites_todos_motores() -> dict[int, dict[str, float]]:
+    """Busca limites de catálogo para todos os motores de uma vez."""
+    sql = """
+        SELECT m.id, c.temp_max_tolerada, c.vibracao_limite_rms
+        FROM motores m
+        LEFT JOIN dados_placa_motor dp ON dp.motor_id = m.id
+        LEFT JOIN catalogo_especificacoes_externas c 
+          ON c.modelo_motor = dp.modelo AND c.fabricante = dp.fabricante
+    """
+    with get_connection() as conn:
+        rows = conn.execute(sql).fetchall()
+        return {
+            r["id"]: {
+                "temp_max": float(r["temp_max_tolerada"]) if r["temp_max_tolerada"] else 80.0,
+                "vib_max": float(r["vibracao_limite_rms"]) if r["vibracao_limite_rms"] else 2.8
+            } for r in rows
+        }
+
 
 def marcar_leituras_processadas(ids: list[int]) -> int:
     """Marca leituras como processadas."""
@@ -131,13 +149,20 @@ def executar_analise(limite: int | None = None) -> RelatorioAnalise:
     )
 
     # Analisa cada leitura
+    limites_motores = obter_limites_todos_motores()
     todas_anomalias: list[AnomaliaDetectada] = []
     for leitura in leituras:
+        mid = leitura["motor_id"]
+        t_max = limites_motores.get(mid, {}).get("temp_max", 80.0)
+        v_max = limites_motores.get(mid, {}).get("vib_max", 2.8)
+        
         resultado: ResultadoAnalise = analisar_leitura(
             leitura_id=leitura["id"],
-            motor_id=leitura["motor_id"],
+            motor_id=mid,
             temperatura=float(leitura["temperatura"]),
             vibracao=float(leitura["vibracao"]),
+            temp_max=t_max,
+            vib_max=v_max,
             resumo_temp=resumo_temp,
             resumo_vib=resumo_vib,
         )

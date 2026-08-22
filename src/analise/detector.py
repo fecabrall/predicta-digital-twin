@@ -11,20 +11,11 @@ Classe = Literal["normal", "alerta", "critico"]
 Severidade = Literal["baixa", "media", "alta", "critica"]
 TipoAnomalia = Literal["temperatura", "vibracao", "outlier_estatistico"]
 
-
-# ============================================================
-# LIMIARES CALIBRADOS (dataset MTR-001 - ver inspecionar_db.py)
-# ============================================================
-LIMIAR_TEMP_ALERTA = 58.0    # °C - acima entra em alerta
-LIMIAR_TEMP_CRITICO = 80.0   # °C - acima entra em critico
-LIMIAR_VIB_CRITICO = 3.0     # mm/s - pico de vibracao = critico
 LIMIAR_ZSCORE = 3.0          # desvios padrao para outlier
-
 
 @dataclass(frozen=True)
 class AnomaliaDetectada:
     """Representa uma anomalia detectada pronta para persistencia."""
-
     motor_id: int
     leitura_id: int
     tipo: TipoAnomalia
@@ -33,11 +24,9 @@ class AnomaliaDetectada:
     valor_limite: float
     descricao: str
 
-
 @dataclass(frozen=True)
 class ResultadoAnalise:
     """Resultado completo da analise de uma leitura."""
-
     leitura_id: int
     motor_id: int
     classe_detectada: Classe
@@ -45,110 +34,60 @@ class ResultadoAnalise:
     z_score_temp: float
     z_score_vib: float
 
-
-# ============================================================
-# CLASSIFICACAO POR LIMIARES
-# ============================================================
-
-def classificar(temperatura: float, vibracao: float) -> Classe:
+def classificar(temperatura: float, vibracao: float, temp_max: float, vib_max: float) -> Classe:
     """Classifica a leitura em normal/alerta/critico."""
-    if vibracao > LIMIAR_VIB_CRITICO:
+    if vibracao > vib_max or temperatura > temp_max:
         return "critico"
-    if temperatura > LIMIAR_TEMP_CRITICO:
-        return "critico"
-    if temperatura > LIMIAR_TEMP_ALERTA:
+    if vibracao >= 0.9 * vib_max or temperatura >= 0.9 * temp_max:
         return "alerta"
     return "normal"
 
-
-def _severidade_temp(temperatura: float) -> Severidade:
-    """Mapeia temperatura para severidade textual."""
-    if temperatura > 200:
+def _severidade(valor: float, limite: float) -> Severidade:
+    """Mapeia valor para severidade textual."""
+    if valor > limite:
         return "critica"
-    if temperatura > LIMIAR_TEMP_CRITICO:
+    if valor >= 0.9 * limite:
         return "alta"
-    if temperatura > LIMIAR_TEMP_ALERTA:
-        return "media"
-    return "baixa"
-
-
-def _severidade_vib(vibracao: float) -> Severidade:
-    """Mapeia vibracao para severidade textual."""
-    if vibracao > 5.0:
-        return "critica"
-    if vibracao > LIMIAR_VIB_CRITICO:
-        return "alta"
-    if vibracao > 2.0:
-        return "media"
-    return "baixa"
-
-
-# ============================================================
-# ANALISE COMPLETA DE UMA LEITURA
-# ============================================================
+    return "media"
 
 def analisar_leitura(
     leitura_id: int,
     motor_id: int,
     temperatura: float,
     vibracao: float,
+    temp_max: float,
+    vib_max: float,
     resumo_temp: ResumoEstatistico,
     resumo_vib: ResumoEstatistico,
 ) -> ResultadoAnalise:
     """Analisa uma leitura: classifica e gera lista de anomalias."""
-    classe = classificar(temperatura, vibracao)
+    classe = classificar(temperatura, vibracao, temp_max, vib_max)
     z_temp = z_score(temperatura, resumo_temp.media, resumo_temp.desvio)
     z_vib = z_score(vibracao, resumo_vib.media, resumo_vib.desvio)
 
     anomalias: list[AnomaliaDetectada] = []
 
-    # Anomalia de temperatura
-    if temperatura > LIMIAR_TEMP_ALERTA:
-        limite = LIMIAR_TEMP_CRITICO if temperatura > LIMIAR_TEMP_CRITICO else LIMIAR_TEMP_ALERTA
+    if temperatura >= 0.9 * temp_max:
         anomalias.append(AnomaliaDetectada(
             motor_id=motor_id,
             leitura_id=leitura_id,
             tipo="temperatura",
-            severidade=_severidade_temp(temperatura),
+            severidade=_severidade(temperatura, temp_max),
             valor_medido=round(temperatura, 2),
-            valor_limite=limite,
-            descricao=f"Temperatura {temperatura:.2f}C acima do limite ({limite}C)",
+            valor_limite=temp_max,
+            descricao=f"Temperatura {temperatura:.2f}C em zona de alerta/crítica (Limite {temp_max}C)",
         ))
 
-    # Anomalia de vibracao
-    if vibracao > LIMIAR_VIB_CRITICO:
+    if vibracao >= 0.9 * vib_max:
         anomalias.append(AnomaliaDetectada(
             motor_id=motor_id,
             leitura_id=leitura_id,
             tipo="vibracao",
-            severidade=_severidade_vib(vibracao),
+            severidade=_severidade(vibracao, vib_max),
             valor_medido=round(vibracao, 2),
-            valor_limite=LIMIAR_VIB_CRITICO,
-            descricao=f"Vibracao {vibracao:.2f} mm/s acima do limite ({LIMIAR_VIB_CRITICO})",
+            valor_limite=vib_max,
+            descricao=f"Vibracao {vibracao:.2f} mm/s em zona de alerta/crítica (Limite {vib_max})",
         ))
-
-    # Anomalia estatistica (Z-score) - apenas se nao foi pega pelos limiares
-    if not anomalias:
-        if abs(z_temp) > LIMIAR_ZSCORE:
-            anomalias.append(AnomaliaDetectada(
-                motor_id=motor_id,
-                leitura_id=leitura_id,
-                tipo="outlier_estatistico",
-                severidade="media",
-                valor_medido=round(temperatura, 2),
-                valor_limite=round(resumo_temp.media + LIMIAR_ZSCORE * resumo_temp.desvio, 2),
-                descricao=f"Outlier de temperatura (Z={z_temp:.2f})",
-            ))
-        if abs(z_vib) > LIMIAR_ZSCORE:
-            anomalias.append(AnomaliaDetectada(
-                motor_id=motor_id,
-                leitura_id=leitura_id,
-                tipo="outlier_estatistico",
-                severidade="media",
-                valor_medido=round(vibracao, 2),
-                valor_limite=round(resumo_vib.media + LIMIAR_ZSCORE * resumo_vib.desvio, 2),
-                descricao=f"Outlier de vibracao (Z={z_vib:.2f})",
-            ))
 
     return ResultadoAnalise(
         leitura_id=leitura_id,
