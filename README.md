@@ -12,8 +12,24 @@
 | **`main`** | Linha principal do Git: costuma concentrar a **entrega estável**; após *merge* da CS02, pode conter **CS01 + CS02** no mesmo código-base. |
 | **`cs02-evolucao`** | Branch recomendada para **desenvolver** exclusivamente a CS02 até abrir **Pull Request** para `main`. |
 
-**Documentação formal da CS01 (estilo de relatório acadêmico):** arquivo **`Documentação CS01-RPA.pdf`** (material da Sprint 01). Use-o como **base de tom, seções e formatação**; este repositório **não remove** esse documento — apenas evolui o código e acrescenta relatórios Markdown da CS02 em `docs/`.  
 *Opcional:* copie o PDF para `docs/referencias/` no seu clone se quiser mantê-lo ao lado do código (o `.gitignore` não bloqueia essa pasta).
+
+---
+
+## 🚀 Como Avaliar Rapidamente (Para o Professor)
+
+Este repositório foi construído para ser **"Deploy-Ready"**. Para facilitar a avaliação sem precisar digitar múltiplos comandos ou se preocupar com dependências, criamos scripts de auto-execução. Eles criarão o ambiente virtual, instalarão as bibliotecas, limparão/iniciarão o banco de dados e abrirão os painéis.
+
+### Se você usa Windows:
+1. Abra a pasta do projeto.
+2. Dê um duplo clique no arquivo **`run_windows.bat`**.
+3. Duas janelas pretas (CMD) se abrirão (uma para o Stream IoT e outra para o Dashboard) e o painel abrirá automaticamente.
+
+### Se você usa Mac ou Linux:
+1. Abra o terminal na pasta do projeto.
+2. Execute o comando: `./run_unix.sh`
+
+> **Aviso sobre IA (Ollama):** O sistema utiliza o Ollama local (modelo Llama 3.2) para a inteligência de diagnósticos. Os scripts testam se o Ollama está rodando na sua máquina. Caso não esteja, o painel abrirá e funcionará normalmente, mas o Chatbot de manutenção poderá retornar erro de *timeout*.
 
 ---
 
@@ -22,6 +38,7 @@
 - [👥 Equipe Predicta](#-equipe-predicta)
 - [Challenge Sprint 01 — Baseline](#cs01-baseline)
 - [Challenge Sprint 02 — Evolução](#cs02-evolucao)
+- [Challenge Sprint 03 — Inteligência & Automação Avançada](#cs03-inteligencia)
 - [📄 Licença](#-licença)
 
 ---
@@ -330,6 +347,94 @@ rpa-cs01/
 ```
 
 *(Árvore resumida; detalhes nos arquivos fonte.)*
+
+</details>
+
+<a id="cs03-inteligencia"></a>
+<details>
+<summary><strong>Challenge Sprint 03 — Inteligência & Automação Avançada</strong> (Agentes de IA, RAG, Web Scraping e MCP)</summary>
+
+### Objetivo da Sprint 03
+
+Elevar o sistema a um **Nível 4 de Maturidade Digital Industrial**. Transformamos o sistema reativo em um ecossistema inteligente, capaz de analisar manuais, prever ações com IA Generativa, buscar contexto climático da planta em tempo real e orquestrar eventos sem interferência humana.
+
+### O que a CS03 adiciona
+
+- **Agentic RPA com Llama 3.2 (Ollama):** O sistema não apenas detecta o problema; ele emite diagnósticos profundos de engenharia para falhas nos motores usando IA local.
+- **RAG com FAISS e Sentence-Transformers:** O modelo embasa as decisões de manutenção lendo manuais operacionais reais através da Busca Semântica em banco de dados vetorial.
+- **Web Scraping Avançado (Scrapling + Fallback Automático):** Os dados técnicos dos motores (RPM, correntes, tensão) são atualizados em tempo real via scraping de um catálogo web normativo.
+- **Model Context Protocol (MCP):** Arquitetura moderna de abstração para conexão e escalabilidade segura de ferramentas do sistema via protocolos padronizados de IA.
+- **Integração Open-Meteo:** O motor de contexto ganha ciência de fatores ambientais locais (temperatura da planta, clima) que influenciam a operação.
+- **Ecossistema Vivo e Assíncrono:** O `simulador_iot_stream.py` com o `orquestrador_eventos.py` rodam um ciclo contínuo ininterrupto.
+- **Aba '🧠 IA & Decisão':** O Gradio recebe a nova aba contendo Painel de Eventos, Chatbot integrado aos manuais da planta e alertas em tempo real.
+
+### Arquitetura (CS01 + CS02 + CS03)
+
+```text
+ ┌──────────────────────────────────────────────┐
+ │                  Scrapling                   │  <-- Atualiza specs (Scraping)
+ └──────────────────────┬───────────────────────┘
+                        ▼
+ ┌──────────────────────────────────────────────┐
+ │             Simulador IoT Stream             │  <-- Telemetria Real-Time
+ └──────────────────────┬───────────────────────┘
+                        ▼
+ ┌──────────────────────────────────────────────┐
+ │                Banco de Dados                │  <-- SQL Relacional (CRUD Autônomo)
+ └──────────────────────┬───────────────────────┘
+                        ▼
+ ┌──────────────────────────────────────────────┐
+ │        Orquestrador de Eventos (RPA)         │  <-- Transacional (Eventos)
+ └──────────────────────┬───────────────────────┘
+                        ▼
+ ┌──────────────────────────────────────────────┐
+ │            Motor de Decisão (IA)             │  <-- Ollama + FAISS RAG
+ └──────────────────────┬───────────────────────┘
+                        ▼
+ ┌──────────────────────────────────────────────┐
+ │        Dashboard Operacional (Gradio)        │  <-- Visões + Dossiê de IA
+ └──────────────────────────────────────────────┘
+```
+
+### Como executar (fluxo completo para demonstração CS03)
+
+**macOS / Linux**
+
+```bash
+# 1. Ative seu ambiente e instale dependências da CS03
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 2. Inicialize o banco limpo e cadastre motores base
+python scripts/limpar_banco.py
+python scripts/init_db.py
+python scripts/cadastrar_motores.py
+python scripts/atualizar_associacoes_ativos.py
+
+# 3. Inicialize os serviços de base (Opcional, porém recomendado para rodar IA)
+# Garanta que a API local do Ollama está ativa com o modelo Llama 3.2:
+# ollama run llama3.2
+
+# 4. Rode a esteira completa End-to-End da CS03 (Validação e Inicialização)
+python scripts/validar_cs03.py
+
+# 5. Inicie o Stream de IoT Autônomo em um terminal
+python scripts/simulador_iot_stream.py
+
+# 6. Em outro terminal, suba o Painel de Controle Integrado
+python scripts/run_dashboard.py
+```
+
+**Dashboard:** Abra no navegador http://localhost:7860
+
+Navegue para a nova aba **"🧠 IA & Decisão"**:
+1. Veja o painel de **Diagnóstico Autônomo de Engenharia**, mostrando a severidade e causa raiz calculada pelo Ollama.
+2. Interaja com o **Chatbot Mestre de Manutenção**, que tem o contexto completo da planta via RAG (FAISS) e MCP.
+3. Observe como os alertas de telemetria pipocam via **Painel Operacional**.
+
+### Valor de Negócio CS03
+
+Esse pipeline foi pensado de forma aderente à **Industria 4.0**. O RAG permite que a IA tome decisões restritas ao manual de catálogo daquele modelo de motor específico, reduzindo alucinações (Zero Hallucination Tolerance). A camada Open-Meteo evita falsos-positivos termográficos ao levar em conta frentes frias ou ondas de calor na planta.
 
 </details>
 
