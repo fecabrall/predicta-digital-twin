@@ -5,16 +5,6 @@
 
 ---
 
-## Branches e documentação de referência
-
-| Branch | Papel |
-|--------|--------|
-| **`main`** | Linha principal do Git: costuma concentrar a **entrega estável**; após *merge* da CS02, pode conter **CS01 + CS02** no mesmo código-base. |
-| **`cs02-evolucao`** | Branch recomendada para **desenvolver** exclusivamente a CS02 até abrir **Pull Request** para `main`. |
-
-*Opcional:* copie o PDF para `docs/referencias/` no seu clone se quiser mantê-lo ao lado do código (o `.gitignore` não bloqueia essa pasta).
-
----
 
 ## 🚀 Como Avaliar Rapidamente (Para o Professor)
 
