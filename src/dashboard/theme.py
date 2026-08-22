@@ -73,20 +73,34 @@ CUSTOM_CSS = """
 .kpi-card.danger .value  { color: #ef4444; }
 .kpi-card.success .value { color: #10b981; }
 
-/* Tabelas com altura controlada e scroll */
-#tabela-anomalias .table-wrap,
-#tabela-motores .table-wrap {
-    max-height: 500px !important;
-    overflow-y: auto !important;
+/* Tabelas com altura controlada, scroll e text-wrap */
+.gradio-container table {
+    table-layout: auto !important;
+    width: 100% !important;
 }
-
-/* Header das tabelas fica fixo (sticky) ao rolar */
-#tabela-anomalias thead th,
-#tabela-motores thead th {
-    position: sticky;
-    top: 0;
-    background: #1e293b !important;
-    z-index: 10;
+.gradio-container table th {
+    display: table-cell !important;
+    white-space: nowrap !important;
+    height: 36px !important;
+    max-height: 36px !important;
+    padding: 6px 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    vertical-align: middle !important;
+    background-color: #0f172a !important;
+}
+.gradio-container table td {
+    display: table-cell !important;
+    white-space: normal !important;
+    height: auto !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+    vertical-align: middle !important;
+}
+.table-wrap {
+    max-height: 320px !important;
+    overflow-y: auto !important;
+    overflow-x: auto !important;
 }
 
 footer { display: none !important; }

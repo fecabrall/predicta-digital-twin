@@ -11,6 +11,7 @@ import plotly.graph_objects as go
 
 from src.dashboard import data_service as ds
 from src.dashboard.operational_view import registrar_aba_digital_twin
+from src.dashboard.decision_view import registrar_aba_decisao
 from src.dashboard.theme import CUSTOM_CSS, predicta_theme
 
 logger = logging.getLogger(__name__)
@@ -155,6 +156,17 @@ def grafico_telemetria(codigo: str, metrica: str) -> go.Figure:
     cor = CORES_METRICAS.get(metrica, "#06b6d4")
 
     fig = go.Figure()
+    
+    limites = ds.obter_limites_motor(codigo)
+    if metrica in limites:
+        fig.add_hline(
+            y=limites[metrica],
+            line_dash="dash",
+            line_color="#facc15",
+            annotation_text=f"Limite Catálogo ({limites[metrica]:.1f})",
+            annotation_position="bottom right"
+        )
+        
     fig.add_trace(go.Scatter(
         x=df["timestamp"],
         y=df[metrica],
@@ -167,22 +179,21 @@ def grafico_telemetria(codigo: str, metrica: str) -> go.Figure:
     ))
 
     # ✅ NOVO: marca APENAS pontos com anomalia crítica REAL da métrica selecionada
-    col_critica = f"critica_{metrica}"  # ex: critica_temperatura, critica_vibracao
-    if col_critica in df.columns:
-        criticos = df[df[col_critica] == 1]
+    if metrica in limites:
+        criticos = df[df[metrica] > limites[metrica]]
         if not criticos.empty:
             fig.add_trace(go.Scatter(
                 x=criticos["timestamp"],
                 y=criticos[metrica],
                 mode="markers",
-                name="Anomalia Crítica",
+                name="Anomalia",
                 marker=dict(
                     color="#ef4444",
                     size=14,
                     symbol="x",
                     line=dict(color="#fecaca", width=2),
                 ),
-                hovertemplate="<b>⚠️ ANOMALIA CRÍTICA</b><br>%{x|%d/%m/%Y %H:%M}<br>Valor: %{y:.2f}<extra></extra>",
+                hovertemplate="<b>⚠️ ANOMALIA DETECTADA</b><br>%{x|%d/%m/%Y %H:%M}<br>Valor: %{y:.2f}<extra></extra>",
             ))
 
     fig.update_layout(
@@ -286,6 +297,12 @@ def construir_app() -> gr.Blocks:
                     fn=atualizar_visao_geral,
                     outputs=[kpis_html, grafico_pizza, grafico_top],
                 )
+                
+                timer_geral = gr.Timer(value=20)
+                timer_geral.tick(
+                    fn=atualizar_visao_geral,
+                    outputs=[kpis_html, grafico_pizza, grafico_top],
+                )
 
             # ==================== ABA 2: MOTORES ====================
             with gr.Tab("🔧 Motores"):
@@ -298,6 +315,9 @@ def construir_app() -> gr.Blocks:
                 )
                 btn_refresh_motores = gr.Button("🔄 Atualizar", variant="primary")
                 btn_refresh_motores.click(fn=atualizar_motores, outputs=tabela_motores)
+                
+                timer_motores = gr.Timer(value=20)
+                timer_motores.tick(fn=atualizar_motores, outputs=tabela_motores)
 
             # ==================== ABA 3: TELEMETRIA ====================
             with gr.Tab("📈 Telemetria"):
@@ -332,6 +352,13 @@ def construir_app() -> gr.Blocks:
                     inputs=[sel_motor, sel_metrica],
                     outputs=grafico_tele,
                 )
+                
+                timer_tele = gr.Timer(value=20)
+                timer_tele.tick(
+                    fn=atualizar_telemetria,
+                    inputs=[sel_motor, sel_metrica],
+                    outputs=grafico_tele,
+                )
 
             # ==================== ABA 4: ANOMALIAS ====================
             with gr.Tab("🚨 Anomalias"):
@@ -357,6 +384,7 @@ def construir_app() -> gr.Blocks:
                 )
 
             registrar_aba_digital_twin()
+            registrar_aba_decisao()
 
         # Footer
         gr.HTML("""

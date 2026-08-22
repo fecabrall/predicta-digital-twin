@@ -110,18 +110,16 @@ def obter_telemetria_motor(codigo: str, limite: int = 500) -> pd.DataFrame:
             -- ✅ NOVO: marca se a leitura tem anomalia REAL detectada
             CASE WHEN EXISTS (
                 SELECT 1 FROM anomalias a 
-                WHERE a.leitura_id = l.id AND a.severidade = 'critica'
+                WHERE a.leitura_id = l.id
             ) THEN 1 ELSE 0 END AS tem_anomalia_critica,
             CASE WHEN EXISTS (
                 SELECT 1 FROM anomalias a 
                 WHERE a.leitura_id = l.id 
-                  AND a.severidade = 'critica' 
                   AND a.tipo = 'temperatura'
             ) THEN 1 ELSE 0 END AS critica_temperatura,
             CASE WHEN EXISTS (
                 SELECT 1 FROM anomalias a 
                 WHERE a.leitura_id = l.id 
-                  AND a.severidade = 'critica' 
                   AND a.tipo = 'vibracao'
             ) THEN 1 ELSE 0 END AS critica_vibracao
         FROM leituras l
@@ -200,6 +198,23 @@ def contagem_anomalias_por_motor() -> pd.DataFrame:
     with get_connection() as conn:
         return pd.read_sql_query(sql, conn)
 
+def obter_limites_motor(codigo: str) -> dict[str, float]:
+    """Recupera limites normativos do catálogo."""
+    sql = """
+        SELECT c.temp_max_tolerada, c.vibracao_limite_rms
+        FROM motores m
+        LEFT JOIN dados_placa_motor dp ON dp.motor_id = m.id
+        LEFT JOIN catalogo_especificacoes_externas c 
+          ON c.modelo_motor = dp.modelo AND c.fabricante = dp.fabricante
+        WHERE m.codigo = ?
+    """
+    with get_connection() as conn:
+        row = conn.execute(sql, (codigo,)).fetchone()
+        
+    return {
+        "temperatura": float(row["temp_max_tolerada"]) if row and row["temp_max_tolerada"] else 80.0,
+        "vibracao": float(row["vibracao_limite_rms"]) if row and row["vibracao_limite_rms"] else 2.8
+    }
 
 # ============================================================
 # CS02 — Digital Twin / Navegação operacional
@@ -334,3 +349,42 @@ def listar_auditoria_operacional_df(limite: int = 40) -> pd.DataFrame:
     """
     with get_connection() as conn:
         return pd.read_sql_query(sql, conn, params=(limite,))
+
+# ============================================================
+# CS03 — Inteligência Operacional e Apoio à Decisão
+# ============================================================
+def listar_eventos_operacionais() -> pd.DataFrame:
+    sql = """
+        SELECT
+            tag_ativo AS 'TAG',
+            codigo_motor AS 'Ativo',
+            tipo_evento AS 'Tipo Evento',
+            severidade AS 'Severidade',
+            descricao_anomalia AS 'Descrição Anomalia',
+            diagnostico_ia AS 'Diagnóstico IA',
+            acao_recomendada AS 'Ação Recomendada',
+            created_at AS 'Data'
+        FROM eventos_operacionais
+        ORDER BY created_at DESC
+        LIMIT 50
+    """
+    with get_connection() as conn:
+        df = pd.read_sql_query(sql, conn)
+        return df.fillna("N/A")
+
+def obter_painel_decisao() -> pd.DataFrame:
+    sql = """
+        SELECT
+            v.tag AS 'TAG',
+            o.codigo_motor AS 'Ativo',
+            v.area_nome AS 'Área',
+            ROUND(v.ultima_temperatura, 1) AS 'Temp (°C)',
+            ROUND(v.ultima_vibracao, 2) AS 'Vibração (mm/s)',
+            UPPER(v.status_operacional) AS 'Status',
+            COALESCE(v.diagnostico_ia, 'Normal') AS 'Diagnóstico IA'
+        FROM vw_painel_decisao_operacional v
+        LEFT JOIN vw_ativos_operacionais o ON o.tag = v.tag
+    """
+    with get_connection() as conn:
+        df = pd.read_sql_query(sql, conn)
+        return df.fillna("N/A")
