@@ -1,7 +1,7 @@
-# 🏭 Predicta — RPA Industrial (FIAP 2026)
+# 🏭 Predicta — RPA Industrial & Inteligência Operacional (FIAP 2026)
 
-> **Challenge Sprint 01 (baseline)** + **Challenge Sprint 02 (evolução incremental)**  
-> Telemetria de motores industriais, detecção de anomalias, cadastro operacional (TAG/localização) e *Digital Twin* no dashboard.
+> **Challenge Sprint 01 (Baseline)** + **Challenge Sprint 02 (Digital Twin)** + **Challenge Sprint 03 (IA & Apoio à Decisão)**  
+> Telemetria em tempo real, enriquecimento via Web Scraping resiliente, diagnósticos por Small Language Models locais (Ollama Llama 3.2), Mini-RAG vetorial (FAISS) e extensibilidade MCP.
 
 ---
 
