@@ -48,6 +48,7 @@ def get_connection(db_path: Path | None = None) -> Generator[sqlite3.Connection,
     conn.row_factory = sqlite3.Row  # permite acesso por nome de coluna
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")  # melhor concorrência
+    conn.execute("PRAGMA busy_timeout = 5000") # evita OperationalError: database is locked
 
     try:
         yield conn
@@ -99,6 +100,8 @@ def check_database() -> dict:
         "associacoes_ativos",
         "dados_placa_motor",
         "auditoria_operacional",
+        "catalogo_especificacoes_externas",
+        "eventos_operacionais",
     ]
     stats = {}
 

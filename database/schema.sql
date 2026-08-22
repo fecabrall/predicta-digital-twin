@@ -333,3 +333,61 @@ SELECT
 FROM vw_ativos_operacionais o
 LEFT JOIN dados_placa_motor dp ON dp.motor_id = o.motor_id
 LEFT JOIN vw_ultimas_leituras_por_ativo ul ON ul.motor_id = o.motor_id;
+
+-- ============================================================
+-- CS03 — Inteligência Operacional e Apoio à Decisão
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS catalogo_especificacoes_externas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    modelo_motor TEXT,
+    fabricante TEXT,
+    temp_max_tolerada REAL,
+    vibracao_limite_rms REAL,
+    guia_troubleshooting_json TEXT,
+    dados_climaticos_json TEXT,
+    data_coleta DATETIME DEFAULT CURRENT_TIMESTAMP,
+    fonte_url TEXT
+);
+
+CREATE TABLE IF NOT EXISTS eventos_operacionais (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tag_ativo TEXT,
+    codigo_motor TEXT,
+    tipo_evento TEXT,
+    severidade TEXT,
+    descricao_anomalia TEXT,
+    diagnostico_ia TEXT,
+    acao_recomendada TEXT,
+    status_resolucao TEXT DEFAULT 'pendente',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE VIEW IF NOT EXISTS vw_painel_decisao_operacional AS
+SELECT
+    o.tag,
+    o.planta_nome,
+    o.area_nome,
+    o.linha_nome,
+    ul.temperatura AS ultima_temperatura,
+    ul.vibracao AS ultima_vibracao,
+    ul.rpm AS ultima_rpm,
+    o.status_operacional,
+    c.temp_max_tolerada,
+    c.vibracao_limite_rms,
+    e.diagnostico_ia,
+    e.acao_recomendada,
+    e.created_at AS ultimo_evento
+FROM vw_ativos_operacionais o
+LEFT JOIN vw_ultimas_leituras_por_ativo ul ON ul.motor_id = o.motor_id
+LEFT JOIN dados_placa_motor dp ON dp.motor_id = o.motor_id
+LEFT JOIN catalogo_especificacoes_externas c ON c.modelo_motor = dp.modelo AND c.fabricante = dp.fabricante
+LEFT JOIN (
+    SELECT e1.* FROM eventos_operacionais e1
+    INNER JOIN (
+        SELECT tag_ativo, MAX(id) as max_id
+        FROM eventos_operacionais
+        GROUP BY tag_ativo
+    ) e2 ON e1.id = e2.max_id
+) e ON e.tag_ativo = o.tag
+WHERE o.tag IS NOT NULL;
