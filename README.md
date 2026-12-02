@@ -3,6 +3,8 @@
 > **Challenge Sprint 01 (Baseline)** + **Challenge Sprint 02 (Digital Twin)** + **Challenge Sprint 03 (IA & Apoio à Decisão)**  
 > Telemetria em tempo real, enriquecimento via Web Scraping resiliente, diagnósticos por Small Language Models locais (Ollama Llama 3.2), Mini-RAG vetorial (FAISS) e extensibilidade MCP.
 
+> **Escopo acadêmico:** projeto desenvolvido em sprints por uma equipe FIAP. A documentação descreve a evolução de um protótipo demonstrativo; não apresenta ganhos de manutenção ou redução de falsos positivos como resultados medidos.
+
 ---
 
 
@@ -424,7 +426,7 @@ Navegue para a nova aba **"🧠 IA & Decisão"**:
 
 ### Valor de Negócio CS03
 
-Esse pipeline foi pensado de forma aderente à **Industria 4.0**. O RAG permite que a IA tome decisões restritas ao manual de catálogo daquele modelo de motor específico, reduzindo alucinações (Zero Hallucination Tolerance). A camada Open-Meteo evita falsos-positivos termográficos ao levar em conta frentes frias ou ondas de calor na planta.
+Esse pipeline explora práticas associadas à **Indústria 4.0**. O RAG restringe o contexto da IA ao manual de catálogo do modelo de motor em uso, mas não elimina a necessidade de revisão humana. A camada Open-Meteo adiciona contexto climático à análise; qualquer impacto em falsos positivos precisa ser medido antes de ser afirmado.
 
 </details>
 
